@@ -1,54 +1,42 @@
-using Microsoft.VisualStudio.TestPlatform.TestHost;
-using System.Net.Http.Json;
 using System.Net;
+using System.Net.Http.Json;
 using BasketApi.Models;
-using Microsoft.AspNetCore.Mvc.Testing;
-using System.ComponentModel;
-using DescriptionAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.DescriptionAttribute;
 
-namespace IntegrationTests
+namespace IntegrationTests;
+
+[TestClass]
+public class ProductControllerTests : ControllerTestsBase
 {
-    [TestClass]
-    public class ProductControllerTests : ControllerTestsBase
+    [TestMethod]
+    public async Task CatalogUsesFixtureAndMissingProductReturns404()
     {
-        [TestMethod]
-        [DataRow(50, "White Denim Coat, Size 5", 95.77, "5", 3)]
-        [DataRow(100, "Yellow Denim Shirt, Size 37", 81.98, "37", 4)] 
-        [DataRow(200, "White Velvet Jacket, Size 51", 97.26, "51", 5)]
-        public async Task GetProductByIdSuccess(int testProductId, string expectedName, double expectedPrice, string expectedSize, int expectedRank)
-        {
-            var expectedProduct = new ProductModel
-            {
-                Id = testProductId,
-                Name = expectedName,
-                Price = expectedPrice,
-                Size = expectedSize,
-                Stars = expectedRank
-            };
+        var product = await Client.GetFromJsonAsync<ProductModel>("/api/Product/1");
+        Assert.AreEqual(12.50m, product!.Price);
+        Assert.AreEqual(HttpStatusCode.NotFound, (await Client.GetAsync("/api/Product/999")).StatusCode);
+    }
 
-            var response = await Client.GetAsync($"/api/Product/{testProductId}");
+    [TestMethod]
+    public async Task NegativeQuantityDoesNotChangeBasket()
+    {
+        var create = await Client.PostAsJsonAsync("/api/Basket/create", new OrderModel());
+        var id = await create.Content.ReadFromJsonAsync<Guid>();
+        Assert.AreEqual(HttpStatusCode.OK, (await Client.PostAsync($"/api/Basket/{id}/products/1?quantity=2", null)).StatusCode);
+        Assert.AreEqual(HttpStatusCode.BadRequest, (await Client.PostAsync($"/api/Basket/{id}/products/1?quantity=-3", null)).StatusCode);
+        var basket = await Client.GetFromJsonAsync<BasketModel>($"/api/Basket/{id}");
+        Assert.AreEqual(2, basket!.OrderLines.Single().Quantity);
+        Assert.AreEqual(25m, basket.OrderLines.Single().TotalPrice);
+        Assert.AreEqual(HttpStatusCode.NotFound, (await Client.PostAsync($"/api/Basket/{id}/products/999?quantity=1", null)).StatusCode);
+    }
 
-            // Validate HTTP Code
-            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-
-            var actualProduct = await response.Content.ReadFromJsonAsync<ProductModel>();
-            Assert.IsNotNull(actualProduct);
-            Assert.AreEqual(expectedProduct.Id, actualProduct.Id);
-            Assert.AreEqual(expectedProduct.Name, actualProduct.Name, actualProduct.ToString());
-            Assert.AreEqual(expectedProduct.Price, actualProduct.Price);
-            Assert.AreEqual(expectedProduct.Size, actualProduct.Size);
-            Assert.AreEqual(expectedProduct.Stars, actualProduct.Stars);
-        }
-
-        [TestMethod]
-        [DataRow(10005, HttpStatusCode.InternalServerError)]
-        [Description("Product ID over 10.000 => Internal Server Error is returned")]
-        public async Task GetProductByIdStatusErrors(int testProductId, HttpStatusCode expectedStatusCode)
-        {
-            var response = await Client.GetAsync($"/api/Product/{testProductId}");
-
-            // Validate HTTP Code
-            Assert.AreEqual(expectedStatusCode, response.StatusCode);
-        }
+    [TestMethod]
+    public async Task ConcurrentAddsAreNotLost()
+    {
+        var create = await Client.PostAsJsonAsync("/api/Basket/create", new OrderModel());
+        var id = await create.Content.ReadFromJsonAsync<Guid>();
+        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Client.PostAsync($"/api/Basket/{id}/products/1?quantity=1", null)));
+        Assert.IsTrue(responses.All(r => r.IsSuccessStatusCode));
+        var basket = await Client.GetFromJsonAsync<BasketModel>($"/api/Basket/{id}");
+        Assert.AreEqual(20, basket!.OrderLines.Single().Quantity);
+        Assert.AreEqual(250m, basket.OrderLines.Single().TotalPrice);
     }
 }

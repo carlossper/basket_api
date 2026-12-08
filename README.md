@@ -1,19 +1,12 @@
-# basket_api
-ASP.NET Core 7 Basket API challenge.
+# Basket API
 
-Basic ASP.NET Core 7 API, that consumes a BasketAPI to retrieve products, creating orders and getting authorization tokens.
-The API follows a standar Layered architecture, as I have used it in the pass to deploy scalable web application. 
+An ASP.NET Core interview exercise. The application uses an external challenge catalog at runtime; integration tests replace it with an in-memory fixture. Run with the .NET 10 SDK:
 
-Controllers represent our Presentation La.yer
-Services represent our Application Layer.
-Models represent our data entities used accross the API.
+```sh
+dotnet test IntegrationTests/IntegrationTests.csproj
+dotnet run --project BasketApi
+```
 
-Product controller requirements are implemented.
-Basket controller requirements are partially implemented as I did not want to surpass the 2 hours limit. 
+Basket storage is in memory and lasts only for the process lifetime. A concurrent dictionary protects the basket index, and each basket is locked for updates and copied on read; this is a single-process concurrency model, not durable or shared across instances. Quantities must be positive, prices non-negative, and monetary values use `decimal`. Added products retain the price from their first addition. Creation accepts client-supplied lines and recomputes their totals; a production system should price these from a trusted catalog.
 
-Improvements & Next Steps
-- Add proper logging through a commonly used Log tool
-- Enforce proper response and request validation
-- Remove HTTP Client hard dependencies on the ProductService implementation
-- Integration test coverage for all endpoints
-- Unit tests
+For basket endpoints, invalid quantities and overflows return 400, missing baskets or products return 404, and catalog failures return 502. Product endpoint handling is still incomplete for collection endpoints. The upstream challenge service and its credentials are historical dependencies; the integration tests do not require them.

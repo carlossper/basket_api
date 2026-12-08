@@ -1,4 +1,4 @@
-﻿namespace BasketApi.Models
+namespace BasketApi.Models
 {
     /// <summary>
     /// Product entity DTO to map retrieved Products.
@@ -19,7 +19,7 @@
         /// <summary>
         /// Product's instance Price.
         /// </summary>
-        public double Price { get; set; }
+        public decimal Price { get; set; }
 
         /// <summary>
         /// Product's instance Size.

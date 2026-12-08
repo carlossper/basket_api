@@ -1,4 +1,4 @@
-﻿namespace BasketApi.Models
+namespace BasketApi.Models
 {
     /// <summary>
     /// Order's DTO. 
@@ -19,7 +19,7 @@
         /// <summary>
         /// The Product's Price per unit.
         /// </summary>
-        public double? ProductUnitPrice { get; set; }
+        public decimal? ProductUnitPrice { get; set; }
 
         /// <summary>
         /// The Product's size.
@@ -34,6 +34,6 @@
         /// <summary>
         /// The Order's total price.
         /// </summary>
-        public double? TotalPrice { get; set; }
+        public decimal? TotalPrice { get; set; }
     }
 }

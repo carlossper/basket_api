@@ -1,4 +1,4 @@
-﻿using BasketApi.Exceptions;
+using BasketApi.Exceptions;
 using BasketApi.Models;
 using BasketApi.Services.Contracts;
 using Microsoft.AspNetCore.Mvc;
@@ -32,10 +32,14 @@ namespace BasketApi.Controllers
 
                 return Ok(product);
             }
+            catch (NotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
             catch (BasketApiBaseException ex)
             {
                 // Log the exception message once logging is added
-                return StatusCode(500, "Could");
+                return StatusCode(502, "Product catalog unavailable.");
             }
         }
 
